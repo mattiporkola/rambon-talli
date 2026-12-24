@@ -45,7 +45,7 @@ table.lb{margin:6px auto 10px;border-collapse:collapse;font-size:18px}table.lb t
 <div id="foods"></div>
 </div>
 <div id="overlay"><div id="card"><div class="big">🐴🥕🍎</div><h2 id="otitle">Rambon talli</h2>
-<p id="otext">Felix, Nikita, Freija ja Cash ovat nälkäisiä!<br>Ruokkijoina Veera, Leevi, Eija ja Jussi.<br>Valitse ruoka alhaalta ja napauta hevosta, joka sitä haluaa.<br>Oikea ruoka +10, väärä -5. Älä päästä ketään nälkään!<br>Ei aikarajaa: paina Lopeta, kun olet valmis.</p>
+<p id="otext">Felix, Nikita, Freija ja Cash ovat nälkäisiä!<br>Ruokkijoina Veera, Leevi, Eija ja Jussi.<br>Valitse ruoka alhaalta ja napauta hevosta, joka sitä haluaa.<br>Oikea ruoka +10, väärä -5. Kun palkki täyttyy, hevonen on kylläinen: +20.<br>Ei kiirettä eikä aikarajaa: paina Lopeta, kun olet valmis.</p>
 <p id="oask"><b>Kuka ruokkii?</b></p><div id="who"></div></div></div>
 <script>
 const HORSES=[{n:'Felix',f:'none',bg:'#f3d9a4'},{n:'Nikita',f:'grayscale(1) brightness(.55)',bg:'#cfe3f5'},{n:'Freija',f:'sepia(.6) brightness(1.35)',bg:'#f7c9d4'},{n:'Cash',f:'saturate(1.6) hue-rotate(-18deg) brightness(.9)',bg:'#cdeccd'}];
@@ -70,7 +70,7 @@ function build(){
 function pick(id){sel=id;FOODS.forEach(fd=>$('fd_'+fd.id).classList.toggle('on',fd.id===id));beep(520,.05);}
 function start(i){
   who=i||0;$('whon').textContent='🧑‍🌾 '+FEEDERS[who];
-  st={t:GAME_S,score:0,combo:0,run:true,h:HORSES.map(()=>({hunger:70+Math.random()*20,want:null,next:1+Math.random()*4,fed:0}))};
+  st={t:GAME_S,score:0,combo:0,run:true,h:HORSES.map(()=>({hunger:0,want:null,next:0,fed:0}))};
   sel=null;FOODS.forEach(fd=>$('fd_'+fd.id).classList.remove('on'));
   $('overlay').style.display='none';render();clearInterval(timer);timer=setInterval(tick,100);beep(660,.12);
 }
@@ -78,16 +78,14 @@ function tick(){
   if(!st||!st.run)return;const dt=.1;
   const lvl=1;
   st.h.forEach((h,i)=>{
-    h.hunger-=dt*1.1*lvl*(h.want?1.3:1);
-    if(!h.want){h.next-=dt*lvl;if(h.next<=0){h.want=FOODS[Math.floor(Math.random()*FOODS.length)].id;beep(300+i*40,.06,'triangle');}}
-    if(h.hunger<=0){h.hunger=50;h.want=null;h.next=3;st.score=Math.max(0,st.score-15);st.combo=0;fx(i,'sad','😠 -15');beep(140,.3,'sawtooth');}
+    if(!h.want){h.next-=dt;if(h.next<=0){let w;do{w=FOODS[Math.floor(Math.random()*FOODS.length)].id;}while(w===h.last);h.want=w;}}
   });
   render();
 }
 function feed(i){
   if(!st||!st.run)return;const h=st.h[i];
   if(!sel){fx(i,'shake','Valitse ruoka!');return;}
-  if(h.want&&h.want===sel){st.combo++;const p=10+Math.min(10,(st.combo-1)*2);st.score+=p;h.hunger=Math.min(100,h.hunger+38);h.want=null;h.next=2.5+Math.random()*4;h.fed++;fx(i,'happy','+'+p+(st.combo>2?' 🔥':''));beep(700+st.combo*30,.12);}
+  if(h.want&&h.want===sel){st.combo++;const p=10+Math.min(10,(st.combo-1)*2);st.score+=p;h.hunger+=20;h.last=h.want;h.want=null;h.next=.7;h.fed++;if(h.hunger>=100){h.hunger=0;st.score+=20;fx(i,'happy','💖 Kylläinen! +'+(p+20));}else fx(i,'happy','+'+p+(st.combo>2?' 🔥':''));beep(700+st.combo*30,.12);}
   else{st.combo=0;st.score=Math.max(0,st.score-5);fx(i,'shake',h.want?'Ei tätä! -5':'Ei nälkä! -5');beep(180,.15,'square');}
   render();
 }
@@ -95,7 +93,7 @@ function fx(i,cls,txt){const el=$('h'+i);el.classList.remove('happy','shake','sa
   const p=document.createElement('div');p.className='pop';p.textContent=txt;el.parentNode.appendChild(p);setTimeout(()=>p.remove(),900);}
 function render(){
   $('score').textContent=st.score;
-  st.h.forEach((h,i)=>{const f=$('f'+i);f.style.width=Math.max(0,h.hunger)+'%';f.style.background=h.hunger>55?'#3cb043':h.hunger>25?'#f0a500':'#e0362c';
+  st.h.forEach((h,i)=>{const f=$('f'+i);f.style.width=Math.max(0,h.hunger)+'%';f.style.background='#3cb043';
     const b=$('b'+i);const fd=h.want&&FOODS.find(x=>x.id===h.want);b.textContent=fd?fd.e:'';b.style.visibility=fd?'visible':'hidden';});
 }
 function end(){
