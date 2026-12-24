@@ -39,17 +39,17 @@ h1{margin:0;font-size:clamp(20px,5vw,30px)}
 table.lb{margin:6px auto 10px;border-collapse:collapse;font-size:18px}table.lb td{padding:2px 10px;text-align:left}table.lb td.r{text-align:right;font-weight:800}tr.me td{background:#ffd23f}
 </style></head><body>
 <div id="app">
-<header><h1>🐴 Rambon talli</h1><div id="hud"><span id="whon"></span> ⭐ <span id="score">0</span> &nbsp; ⏱ <span id="time">60</span> s</div></header>
+<header><h1>🐴 Rambon talli</h1><div id="hud"><span id="whon"></span> ⭐ <span id="score">0</span> &nbsp; ⏱ <span id="time">120</span> s</div></header>
 <div id="stalls"></div>
 <div id="foods"></div>
 </div>
 <div id="overlay"><div id="card"><div class="big">🐴🥕🍎</div><h2 id="otitle">Rambon talli</h2>
-<p id="otext">Felix, Nikita, Freija ja Cash ovat nälkäisiä!<br>Ruokkijoina Veera, Leevi, Eija ja Jussi.<br>Valitse ruoka alhaalta ja napauta hevosta, joka sitä haluaa.<br>Oikea ruoka +10, väärä -5. Älä päästä ketään nälkään!<br>Aikaa 60 sekuntia.</p>
+<p id="otext">Felix, Nikita, Freija ja Cash ovat nälkäisiä!<br>Ruokkijoina Veera, Leevi, Eija ja Jussi.<br>Valitse ruoka alhaalta ja napauta hevosta, joka sitä haluaa.<br>Oikea ruoka +10, väärä -5. Älä päästä ketään nälkään!<br>Aikaa 2 minuuttia.</p>
 <p id="oask"><b>Kuka ruokkii?</b></p><div id="who"></div></div></div>
 <script>
 const HORSES=[{n:'Felix',f:'none',bg:'#f3d9a4'},{n:'Nikita',f:'grayscale(1) brightness(.55)',bg:'#cfe3f5'},{n:'Freija',f:'sepia(.6) brightness(1.35)',bg:'#f7c9d4'},{n:'Cash',f:'saturate(1.6) hue-rotate(-18deg) brightness(.9)',bg:'#cdeccd'}];
 const FOODS=[{id:'hay',e:'🌾',n:'Heinä'},{id:'carrot',e:'🥕',n:'Porkkana'},{id:'apple',e:'🍎',n:'Omena'},{id:'oats',e:'🥣',n:'Kaura'},{id:'water',e:'💧',n:'Vesi'}];
-const GAME_S=60;
+const GAME_S=120;
 const FEEDERS=['Veera','Leevi','Eija','Jussi'];
 let who=0;
 function bestOf(n){try{return +localStorage.getItem('rambo_best_'+n)||0;}catch(e){return 0;}}
@@ -69,17 +69,17 @@ function build(){
 function pick(id){sel=id;FOODS.forEach(fd=>$('fd_'+fd.id).classList.toggle('on',fd.id===id));beep(520,.05);}
 function start(i){
   who=i||0;$('whon').textContent='🧑‍🌾 '+FEEDERS[who];
-  st={t:GAME_S,score:0,combo:0,run:true,h:HORSES.map(()=>({hunger:70+Math.random()*20,want:null,next:.4+Math.random()*1.6,fed:0}))};
+  st={t:GAME_S,score:0,combo:0,run:true,h:HORSES.map(()=>({hunger:70+Math.random()*20,want:null,next:1+Math.random()*4,fed:0}))};
   sel=null;FOODS.forEach(fd=>$('fd_'+fd.id).classList.remove('on'));
   $('overlay').style.display='none';render();clearInterval(timer);timer=setInterval(tick,100);beep(660,.12);
 }
 function tick(){
   if(!st||!st.run)return;const dt=.1;st.t-=dt;
-  const lvl=1+(GAME_S-st.t)/GAME_S*1.3;
+  const lvl=1+(GAME_S-st.t)/GAME_S*0.4;
   st.h.forEach((h,i)=>{
-    h.hunger-=dt*3.2*lvl*(h.want?1.5:1);
+    h.hunger-=dt*1.1*lvl*(h.want?1.3:1);
     if(!h.want){h.next-=dt*lvl;if(h.next<=0){h.want=FOODS[Math.floor(Math.random()*FOODS.length)].id;beep(300+i*40,.06,'triangle');}}
-    if(h.hunger<=0){h.hunger=45;h.want=null;h.next=1;st.score=Math.max(0,st.score-15);st.combo=0;fx(i,'sad','😠 -15');beep(140,.3,'sawtooth');}
+    if(h.hunger<=0){h.hunger=50;h.want=null;h.next=3;st.score=Math.max(0,st.score-15);st.combo=0;fx(i,'sad','😠 -15');beep(140,.3,'sawtooth');}
   });
   if(st.t<=0){st.t=0;end();}
   render();
@@ -87,7 +87,7 @@ function tick(){
 function feed(i){
   if(!st||!st.run)return;const h=st.h[i];
   if(!sel){fx(i,'shake','Valitse ruoka!');return;}
-  if(h.want&&h.want===sel){st.combo++;const p=10+Math.min(10,(st.combo-1)*2);st.score+=p;h.hunger=Math.min(100,h.hunger+38);h.want=null;h.next=.7+Math.random()*1.8;h.fed++;fx(i,'happy','+'+p+(st.combo>2?' 🔥':''));beep(700+st.combo*30,.12);}
+  if(h.want&&h.want===sel){st.combo++;const p=10+Math.min(10,(st.combo-1)*2);st.score+=p;h.hunger=Math.min(100,h.hunger+38);h.want=null;h.next=2.5+Math.random()*4;h.fed++;fx(i,'happy','+'+p+(st.combo>2?' 🔥':''));beep(700+st.combo*30,.12);}
   else{st.combo=0;st.score=Math.max(0,st.score-5);fx(i,'shake',h.want?'Ei tätä! -5':'Ei nälkä! -5');beep(180,.15,'square');}
   render();
 }
