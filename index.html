@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Rambon talli</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#7a4a24;color:#2b1a0c;overflow:hidden;touch-action:manipulation;user-select:none}
+#app{height:100%;max-width:720px;margin:0 auto;display:flex;flex-direction:column;padding:8px;gap:8px;background:linear-gradient(#9c6233,#6b3f1d)}
+header{background:#3b2412;color:#ffe9b8;border-radius:14px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;border:3px solid #d9a441}
+h1{margin:0;font-size:clamp(20px,5vw,30px)}
+#hud{font-size:clamp(15px,4vw,22px);font-weight:700}
+#stalls{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:8px;min-height:0}
+.stall{position:relative;border:5px solid #3b2412;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;font:inherit;color:inherit;cursor:pointer;overflow:hidden;min-height:0}
+.stall:active{transform:scale(.98)}
+.horse{font-size:clamp(54px,17vmin,120px);line-height:1;transition:transform .1s}
+.name{font-weight:800;font-size:clamp(17px,4.5vw,26px);margin-top:2px}
+.bar{width:82%;height:14px;background:#fff8;border:2px solid #3b2412;border-radius:8px;overflow:hidden;margin-top:4px}
+.fill{height:100%;width:80%;background:#3cb043;transition:width .1s linear}
+.bubble{position:absolute;top:6px;right:8px;background:#fff;border:3px solid #3b2412;border-radius:50%;width:clamp(44px,13vmin,74px);height:clamp(44px,13vmin,74px);display:flex;align-items:center;justify-content:center;font-size:clamp(26px,8vmin,46px);visibility:hidden;animation:pulse .6s infinite alternate}
+@keyframes pulse{to{transform:scale(1.12)}}
+.happy{animation:hop .5s}.shake{animation:shk .4s}.sad{animation:shk .6s}
+@keyframes hop{30%{transform:translateY(-18%) rotate(-8deg)}60%{transform:translateY(0) rotate(6deg)}}
+@keyframes shk{20%{transform:translateX(-10%)}40%{transform:translateX(10%)}60%{transform:translateX(-7%)}80%{transform:translateX(7%)}}
+.pop{position:absolute;top:38%;left:0;right:0;text-align:center;font-weight:900;font-size:clamp(18px,5vw,28px);color:#fff;text-shadow:0 0 4px #000,0 2px 2px #000;pointer-events:none;animation:up .9s forwards}
+@keyframes up{to{transform:translateY(-60px);opacity:0}}
+#foods{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.food{background:#ffe9b8;border:4px solid #3b2412;border-radius:14px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;font:inherit;color:inherit;cursor:pointer}
+.food.on{background:#ffd23f;border-color:#fff;box-shadow:0 0 0 3px #e0362c;transform:translateY(-4px)}
+.fe{font-size:clamp(28px,8vw,44px);line-height:1.1}.fn{font-size:clamp(11px,3vw,15px);font-weight:700}
+#overlay{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+#card{background:#ffe9b8;border:5px solid #d9a441;border-radius:20px;padding:22px;max-width:460px;text-align:center}
+#card h2{margin:0 0 8px;font-size:32px}#card p{font-size:18px;line-height:1.45;margin:8px 0 16px}
+#obtn{font:inherit;font-size:24px;font-weight:800;background:#3cb043;color:#fff;border:0;border-radius:14px;padding:12px 34px;cursor:pointer}
+.big{font-size:60px;line-height:1}
+</style></head><body>
+<div id="app">
+<header><h1>🐴 Rambon talli</h1><div id="hud">⭐ <span id="score">0</span> &nbsp; ⏱ <span id="time">60</span> s</div></header>
+<div id="stalls"></div>
+<div id="foods"></div>
+</div>
+<div id="overlay"><div id="card"><div class="big">🐴🥕🍎</div><h2 id="otitle">Rambon talli</h2>
+<p id="otext">Felix, Nikita, Freija ja Cash ovat nälkäisiä!<br>Valitse ruoka alhaalta ja napauta hevosta, joka sitä haluaa.<br>Oikea ruoka +10, väärä -5. Älä päästä ketään nälkään!<br>Aikaa 60 sekuntia.</p>
+<button id="obtn">Aloita</button></div></div>
+<script>
+const HORSES=[{n:'Felix',f:'none',bg:'#f3d9a4'},{n:'Nikita',f:'grayscale(1) brightness(.55)',bg:'#cfe3f5'},{n:'Freija',f:'sepia(.6) brightness(1.35)',bg:'#f7c9d4'},{n:'Cash',f:'saturate(1.6) hue-rotate(-18deg) brightness(.9)',bg:'#cdeccd'}];
+const FOODS=[{id:'hay',e:'🌾',n:'Heinä'},{id:'carrot',e:'🥕',n:'Porkkana'},{id:'apple',e:'🍎',n:'Omena'},{id:'oats',e:'🥣',n:'Kaura'},{id:'water',e:'💧',n:'Vesi'}];
+const GAME_S=60;
+let st=null,sel=null,timer=null,ac=null;
+const $=id=>document.getElementById(id);
+function beep(f,d,t){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=t||'sine';o.frequency.value=f;g.gain.value=.12;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}
+function build(){
+  const s=$('stalls');s.innerHTML='';
+  HORSES.forEach((h,i)=>{const d=document.createElement('button');d.className='stall';d.style.background=h.bg;d.dataset.i=i;
+    d.innerHTML='<div class="bubble" id="b'+i+'"></div><div class="horse" id="h'+i+'" style="filter:'+h.f+'">🐴</div><div class="name">'+h.n+'</div><div class="bar"><div class="fill" id="f'+i+'"></div></div>';
+    d.addEventListener('click',()=>feed(i));s.appendChild(d);});
+  const f=$('foods');f.innerHTML='';
+  FOODS.forEach(fd=>{const b=document.createElement('button');b.className='food';b.id='fd_'+fd.id;b.innerHTML='<span class="fe">'+fd.e+'</span><span class="fn">'+fd.n+'</span>';
+    b.addEventListener('click',()=>pick(fd.id));f.appendChild(b);});
+}
+function pick(id){sel=id;FOODS.forEach(fd=>$('fd_'+fd.id).classList.toggle('on',fd.id===id));beep(520,.05);}
+function start(){
+  st={t:GAME_S,score:0,combo:0,run:true,h:HORSES.map(()=>({hunger:70+Math.random()*20,want:null,next:.4+Math.random()*1.6,fed:0}))};
+  sel=null;FOODS.forEach(fd=>$('fd_'+fd.id).classList.remove('on'));
+  $('overlay').style.display='none';render();clearInterval(timer);timer=setInterval(tick,100);beep(660,.12);
+}
+function tick(){
+  if(!st||!st.run)return;const dt=.1;st.t-=dt;
+  const lvl=1+(GAME_S-st.t)/GAME_S*1.3;
+  st.h.forEach((h,i)=>{
+    h.hunger-=dt*3.2*lvl*(h.want?1.5:1);
+    if(!h.want){h.next-=dt*lvl;if(h.next<=0){h.want=FOODS[Math.floor(Math.random()*FOODS.length)].id;beep(300+i*40,.06,'triangle');}}
+    if(h.hunger<=0){h.hunger=45;h.want=null;h.next=1;st.score=Math.max(0,st.score-15);st.combo=0;fx(i,'sad','😠 -15');beep(140,.3,'sawtooth');}
+  });
+  if(st.t<=0){st.t=0;end();}
+  render();
+}
+function feed(i){
+  if(!st||!st.run)return;const h=st.h[i];
+  if(!sel){fx(i,'shake','Valitse ruoka!');return;}
+  if(h.want&&h.want===sel){st.combo++;const p=10+Math.min(10,(st.combo-1)*2);st.score+=p;h.hunger=Math.min(100,h.hunger+38);h.want=null;h.next=.7+Math.random()*1.8;h.fed++;fx(i,'happy','+'+p+(st.combo>2?' 🔥':''));beep(700+st.combo*30,.12);}
+  else{st.combo=0;st.score=Math.max(0,st.score-5);fx(i,'shake',h.want?'Ei tätä! -5':'Ei nälkä! -5');beep(180,.15,'square');}
+  render();
+}
+function fx(i,cls,txt){const el=$('h'+i);el.classList.remove('happy','shake','sad');void el.offsetWidth;el.classList.add(cls);
+  const p=document.createElement('div');p.className='pop';p.textContent=txt;el.parentNode.appendChild(p);setTimeout(()=>p.remove(),900);}
+function render(){
+  $('score').textContent=st.score;$('time').textContent=Math.ceil(st.t);
+  st.h.forEach((h,i)=>{const f=$('f'+i);f.style.width=Math.max(0,h.hunger)+'%';f.style.background=h.hunger>55?'#3cb043':h.hunger>25?'#f0a500':'#e0362c';
+    const b=$('b'+i);const fd=h.want&&FOODS.find(x=>x.id===h.want);b.textContent=fd?fd.e:'';b.style.visibility=fd?'visible':'hidden';});
+}
+function end(){
+  st.run=false;clearInterval(timer);
+  let best=0;try{best=+localStorage.getItem('rambo_best')||0;}catch(e){}
+  const rec=st.score>best;if(rec){best=st.score;try{localStorage.setItem('rambo_best',best);}catch(e){}}
+  let bi=0;st.h.forEach((h,i)=>{if(h.fed>st.h[bi].fed)bi=i;});
+  $('otitle').textContent='Aika loppui!';
+  $('otext').innerHTML='Pisteet: <b>'+st.score+'</b>'+(rec?' 🏆 Uusi ennätys!':'')+'<br>Ennätys: '+best+'<br>Eniten herkkuja sai: <b>'+HORSES[bi].n+'</b> ('+st.h[bi].fed+' kpl)';
+  $('obtn').textContent='Uudestaan';$('overlay').style.display='flex';beep(880,.25);
+}
+document.addEventListener('keydown',e=>{const k=e.key;if(k>='1'&&k<='5')pick(FOODS[+k-1].id);const m={q:0,w:1,a:2,s:3}[k.toLowerCase()];if(m!==undefined)feed(m);});
+build();$('obtn').addEventListener('click',start);
+</script>
+</body></html>
